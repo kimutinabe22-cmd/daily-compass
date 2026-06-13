@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Daily Compass</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap');
+
+:root{
+  --paper:#FAF8F3; --paper-2:#F3EFE5; --card:#FFFFFF;
+  --ink:#23252F; --ink-soft:#5C5E6A; --ink-faint:#9B978A;
+  --line:#E6E1D6; --line-soft:#EFEBE1;
+  --dawn:#D98E4A; --dawn-bg:#FBEFE0;
+  --dusk:#5856A0; --dusk-bg:#EAE9F5;
+  --act:#1F9C8A; --act-bg:#E2F1EE;
+  --gold:#B8902B; --gold-bg:#F6EFD9;
+  --rose:#C25A6B; --rose-bg:#F8E7E9;
+  --r:12px; --r-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--paper);color:var(--ink);
+  font-family:'Zen Kaku Gothic New',system-ui,sans-serif;font-size:15px;line-height:1.7;-webkit-font-smoothing:antialiased}
+.mincho{font-family:'Shippori Mincho',serif}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:15px}
+::selection{background:var(--dawn-bg)}
+
+.app{display:flex;min-height:100vh;max-width:1180px;margin:0 auto}
+
+/* ---- sidebar ---- */
+.nav{width:212px;flex-shrink:0;border-right:1px solid var(--line);padding:26px 16px;
+  position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+.brand{padding:0 8px 22px;display:flex;align-items:center;gap:10px}
+.brand .mark{width:30px;height:30px;border-radius:50%;
+  background:conic-gradient(from 200deg,var(--dawn),var(--gold),var(--dusk),var(--dawn));flex-shrink:0}
+.brand h1{font-size:17px;font-weight:600;letter-spacing:.02em}
+.brand small{display:block;font-size:11px;color:var(--ink-faint);font-weight:400;letter-spacing:.06em}
+.nav a{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:var(--r-sm);
+  color:var(--ink-soft);text-decoration:none;font-size:14.5px;font-weight:500;transition:.12s}
+.nav a .ic{width:18px;text-align:center;font-size:16px}
+.nav a:hover{background:var(--paper-2);color:var(--ink)}
+.nav a.on{background:var(--ink);color:#fff}
+.nav .spacer{flex:1}
+.nav .stamp{padding:10px 12px;font-size:11px;color:var(--ink-faint);line-height:1.5}
+
+/* ---- main ---- */
+.main{flex:1;min-width:0;padding:30px 38px 80px}
+.view{display:none;animation:fade .35s ease}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}
+.eyebrow{font-size:12px;letter-spacing:.16em;color:var(--ink-faint);text-transform:uppercase;font-weight:500}
+h2.title{font-size:27px;font-weight:600;letter-spacing:.01em}
+.sub{color:var(--ink-soft);font-size:14px;margin-bottom:26px}
+
+/* ---- day arc ---- */
+.arc-wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:8px 8px 0;margin-bottom:24px;overflow:hidden;position:relative}
+.arc-zones{display:flex;justify-content:space-between;padding:14px 22px 18px}
+.zone{flex:1;text-align:center;cursor:pointer;border-radius:var(--r-sm);padding:8px 4px;transition:.15s}
+.zone:hover{background:var(--paper-2)}
+.zone .zl{font-size:12px;color:var(--ink-faint);letter-spacing:.08em}
+.zone .zt{font-size:15px;font-weight:500;margin-top:2px}
+.zone.now .zt{color:var(--ink)}
+.zone .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:6px;vertical-align:middle;opacity:0}
+.zone.now .dot{opacity:1;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---- grid + cards ---- */
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px}
+.card h3{font-size:15px;font-weight:600;display:flex;align-items:center;gap:9px;margin-bottom:4px}
+.card h3 .tag{margin-left:auto;font-size:11px;font-weight:500;padding:2px 9px;border-radius:20px}
+.card .hint{font-size:12.5px;color:var(--ink-faint);margin-bottom:14px}
+.tag-dawn{background:var(--dawn-bg);color:#9c5e22}
+.tag-dusk{background:var(--dusk-bg);color:#3e3c7a}
+.tag-act{background:var(--act-bg);color:#0f6e5e}
+.tag-gold{background:var(--gold-bg);color:#8a6c16}
+
+/* ---- inputs ---- */
+textarea,input[type=text]{width:100%;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:11px 13px;color:var(--ink);resize:vertical;transition:.12s}
+textarea:focus,input[type=text]:focus{outline:none;border-color:var(--dawn);box-shadow:0 0 0 3px var(--dawn-bg)}
+.field{position:relative}
+.mic{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;
+  border:1px solid var(--line);background:var(--card);color:var(--ink-soft);font-size:16px;
+  display:flex;align-items:center;justify-content:center;transition:.15s}
+.mic:hover{border-color:var(--dawn);color:var(--dawn)}
+.mic.rec{background:var(--rose);color:#fff;border-color:var(--rose);animation:pulse 1.2s infinite}
+
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);
+  padding:9px 16px;border-radius:var(--r-sm);font-size:14px;font-weight:500;transition:.13s}
+.btn:hover{background:var(--paper-2)}
+.btn:active{transform:scale(.98)}
+.btn-pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn-pri:hover{background:#34363f}
+.btn-dawn{background:var(--dawn);color:#fff;border-color:var(--dawn)}
+.btn-dawn:hover{background:#c87f3c}
+.btn-dusk{background:var(--dusk);color:#fff;border-color:var(--dusk)}
+.btn-dusk:hover{background:#4a488c}
+.btn-sm{padding:5px 11px;font-size:13px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.mt{margin-top:14px}
+
+/* ---- task / list items ---- */
+.item{display:flex;align-items:flex-start;gap:11px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+.item:last-child{border-bottom:none}
+.check{width:20px;height:20px;border:1.5px solid var(--line);border-radius:6px;flex-shrink:0;margin-top:2px;
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;transition:.12s}
+.check.done{background:var(--act);border-color:var(--act)}
+.item .txt{flex:1;font-size:14.5px;line-height:1.55}
+.item.done .txt{color:var(--ink-faint);text-decoration:line-through}
+.item .who{font-size:11px;padding:1px 8px;border-radius:20px;flex-shrink:0;margin-top:2px}
+.who-you{background:var(--paper-2);color:var(--ink-soft)}
+.who-ai{background:var(--dusk-bg);color:#3e3c7a}
+.del{color:var(--ink-faint);background:none;border:none;font-size:15px;opacity:0;transition:.12s}
+.item:hover .del{opacity:1}
+.del:hover{color:var(--rose)}
+.empty{color:var(--ink-faint);font-size:13.5px;padding:18px 0;text-align:center}
+
+/* ---- goals tiers ---- */
+.tier{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin-bottom:22px}
+.tier.t7{border-color:var(--dusk)} .tier.t1{border-color:var(--gold)}
+.tier.tq{border-color:var(--dawn)} .tier.tm{border-color:var(--act)}
+.tier .th{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.tier .th .yr{font-size:20px;font-weight:600}
+.tier .th .lb{font-size:12px;color:var(--ink-faint);letter-spacing:.06em}
+.goal{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.goal:last-child{border-bottom:none}
+.goal .gt{flex:1;font-size:14.5px}
+.goal .star{color:var(--gold);font-size:14px}
+
+/* ---- task meta: due date + lineage mark ---- */
+.meta{display:flex;align-items:center;gap:7px;flex-shrink:0;margin-top:2px}
+.due{font-size:11.5px;padding:1px 8px;border-radius:20px;white-space:nowrap;background:var(--paper-2);color:var(--ink-soft)}
+.due.soon{background:var(--dawn-bg);color:#9c5e22}
+.due.over{background:var(--rose-bg);color:#a23744}
+.from-goal{color:var(--gold);font-size:13px;flex-shrink:0;margin-top:3px;cursor:default}
+.qrow{display:flex;gap:8px;align-items:center}
+.qrow .qdate{width:150px;flex-shrink:0}
+input[type=date]{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:9px 11px;color:var(--ink-soft);font-size:13.5px}
+input[type=date]:focus{outline:none;border-color:var(--dawn);box-shadow:0 0 0 3px var(--dawn-bg)}
+
+/* ---- goal guide + dialogue ---- */
+.guide{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin-bottom:22px}
+.chatlog{display:flex;flex-direction:column;gap:11px;margin:6px 0 14px;max-height:none}
+.bubble{max-width:82%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.6}
+.bubble.ai{background:var(--paper-2);align-self:flex-start;border-bottom-left-radius:4px}
+.bubble.me{background:var(--dusk);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.bubble.ai.think{color:var(--ink-faint);font-style:italic}
+.progress{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.pstep{font-size:11.5px;padding:3px 10px;border-radius:20px;background:var(--paper-2);color:var(--ink-faint)}
+.pstep.on{background:var(--dusk);color:#fff}
+.pstep.done{background:var(--act-bg);color:#0f6e5e}
+.strat{display:flex;align-items:center;gap:9px;padding:7px 0 7px 16px;border-left:2px solid var(--gold);
+  margin:6px 0 6px 4px;background:var(--gold-bg);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.strat .stt{flex:1;font-size:13.5px;padding-left:4px}
+.strat .mini{font-size:11.5px;padding:3px 9px}
+
+/* ---- ai panel ---- */
+.ai-out{background:var(--paper-2);border-radius:var(--r-sm);padding:15px 17px;font-size:14px;
+  line-height:1.75;margin-top:14px;white-space:pre-wrap;border:1px solid var(--line-soft)}
+.ai-out.load{color:var(--ink-faint);font-style:italic}
+.ai-out b{color:var(--ink);font-weight:600}
+
+/* ---- news ---- */
+.news-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:13px}
+.news-card .nh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.news-card .summary{font-size:14px;color:var(--ink-soft);margin-top:8px;line-height:1.65}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:11px}
+.chip{font-size:11.5px;padding:2px 10px;border-radius:20px;background:var(--act-bg);color:#0f6e5e}
+.news-date{font-size:11.5px;color:var(--ink-faint);white-space:nowrap}
+
+/* ---- settings ---- */
+.set-row{display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:16px 0;border-bottom:1px solid var(--line-soft)}
+.set-row .lab{font-size:14.5px;font-weight:500}
+.set-row .desc{font-size:12.5px;color:var(--ink-faint);margin-top:2px}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:#fff;padding:11px 20px;border-radius:30px;font-size:13.5px;
+  opacity:0;transition:.25s;z-index:50;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:840px){
+  .app{flex-direction:column}
+  .nav{width:100%;height:auto;position:static;flex-direction:row;flex-wrap:wrap;
+    border-right:none;border-bottom:1px solid var(--line);padding:14px;gap:6px}
+  .nav .brand{width:100%;padding-bottom:12px}
+  .nav .spacer,.nav .stamp{display:none}
+  .nav a{padding:7px 11px;font-size:13px}
+  .main{padding:22px 18px 70px}
+  .g2{grid-template-columns:1fr}
+  h2.title{font-size:23px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="brand">
+      <div class="mark"></div>
+      <div><h1 class="mincho">Daily&nbsp;Compass</h1><small id="todayLabel">— —</small></div>
+    </div>
+    <a data-v="today" class="on"><span class="ic">◐</span>今日</a>
+    <a data-v="goals"><span class="ic">✦</span>目標</a>
+    <a data-v="tasks"><span class="ic">▤</span>タスク</a>
+    <a data-v="news"><span class="ic">❏</span>ニュース</a>
+    <a data-v="review"><span class="ic">◑</span>振り返り</a>
+    <div class="spacer"></div>
+    <a data-v="settings"><span class="ic">⚙</span>設定</a>
+    <div class="stamp">あなた専用の一日の羅針盤。<br>朝に決め、夜に省みる。</div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ============ TODAY ============ -->
+    <section class="view on" id="v-today">
+      <div class="head"><div>
+        <div class="eyebrow">today</div>
+        <h2 class="title mincho" id="todayBig">今日</h2>
+      </div></div>
+      <p class="sub" id="todayGreet">おはようございます。</p>
+
+      <div class="arc-wrap">
+        <svg id="arc" viewBox="0 0 720 130" style="width:100%;height:120px;display:block"></svg>
+        <div class="arc-zones">
+          <div class="zone" data-go="today" id="z-morning">
+            <div class="zl">朝</div><div class="zt">目標を入れる<span class="dot" style="background:var(--dawn)"></span></div>
+          </div>
+          <div class="zone" data-go="tasks" id="z-day">
+            <div class="zl">日中</div><div class="zt">タスクを進める<span class="dot" style="background:var(--act)"></span></div>
+          </div>
+          <div class="zone" data-go="review" id="z-night">
+            <div class="zl">夜</div><div class="zt">振り返る<span class="dot" style="background:var(--dusk)"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g2">
+        <!-- morning input -->
+        <div class="card">
+          <h3>朝の入力<span class="tag tag-dawn">あなた → AI が整理</span></h3>
+          <p class="hint">今日やりたいこと・気になることを、思いつくままに話すか書いてください。AI がタスクに整理して、ひとことアドバイスします。</p>
+          <div class="field">
+            <textarea id="brainDump" rows="4" placeholder="例）午前に企画書のたたき、午後はAさんに連絡、運動もしたい…"></textarea>
+            <button class="mic" data-mic="brainDump" aria-label="音声入力">🎙</button>
+          </div>
+          <div class="row mt">
+            <button class="btn btn-dawn" onclick="organizeMorning()">AI に整理してもらう</button>
+            <button class="btn" onclick="document.getElementById('brainDump').value=''">消す</button>
+          </div>
+          <div class="ai-out" id="morningOut" style="display:none"></div>
+        </div>
+
+        <!-- today goals/intentions -->
+        <div class="card">
+          <h3>今日の狙い<span class="tag tag-gold">目標とつながる</span></h3>
+          <p class="hint">大きな目標から、今日の一歩を意識する場所です。</p>
+          <div id="todayIntentions"></div>
+        </div>
+      </div>
+
+      <div class="grid g2 mt" style="margin-top:18px">
+        <!-- your tasks -->
+        <div class="card">
+          <h3>あなたのタスク<span class="tag tag-act" id="yourCount">0</span></h3>
+          <div id="todayYou"></div>
+          <div class="qrow mt">
+            <div class="field" style="flex:1">
+              <input type="text" id="quickYou" placeholder="タスクを追加してEnter" onkeydown="if(event.key==='Enter')addQuick('you')">
+              <button class="mic" data-mic="quickYou" aria-label="音声入力" style="bottom:5px">🎙</button>
+            </div>
+            <input type="date" id="dueYou" class="qdate" aria-label="締め切り日">
+          </div>
+        </div>
+        <!-- ai tasks -->
+        <div class="card">
+          <h3>AI に任せる<span class="tag tag-dusk" id="aiCount">0</span></h3>
+          <p class="hint">下書き・調べもの・要約など、AI ができそうなものを置いておけます。クリックでこのチャットに依頼文を送れます。</p>
+          <div id="todayAi"></div>
+          <div class="field mt">
+            <input type="text" id="quickAi" placeholder="AI に頼みたいことを追加" onkeydown="if(event.key==='Enter')addQuick('ai')">
+            <button class="mic" data-mic="quickAi" aria-label="音声入力" style="bottom:5px">🎙</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GOALS ============ -->
+    <section class="view" id="v-goals">
+      <div class="head"><div>
+        <div class="eyebrow">north star</div>
+        <h2 class="title mincho">目標</h2>
+      </div></div>
+      <p class="sub">7年後の景色から今日の一歩まで、AI と一緒に考えて並べていきます。空欄を埋めるのではなく、話しながら形にする場所です。</p>
+
+      <div class="guide" id="guidePanel">
+        <h3 id="guideTitle">一緒に目標を考える<span class="tag tag-dusk" id="guideTag" style="display:none"></span></h3>
+        <div class="progress" id="guideProg" style="display:none"></div>
+        <div class="chatlog" id="guideLog"></div>
+        <div id="guideStart">
+          <p class="hint">「7年後どうなっていたい？」から、AI が順番に問いかけます。話すか書くかで答えると、一緒に言葉を整えて、1年後・3ヶ月・施策まで降ろしていきます。</p>
+          <button class="btn btn-dusk" onclick="startGuide()">一緒に考えはじめる</button>
+        </div>
+        <div id="guideInput" style="display:none">
+          <div class="field">
+            <textarea id="guideText" rows="2" placeholder="思っていることを、ひとことでも…"></textarea>
+            <button class="mic" data-mic="guideText" aria-label="音声入力" style="bottom:8px">🎙</button>
+          </div>
+          <div class="row mt">
+            <button class="btn btn-dusk" onclick="guideReply()">送る</button>
+            <button class="btn btn-sm" onclick="guideSkip()">この層はとばす</button>
+            <button class="btn btn-sm" onclick="endGuide()" style="margin-left:auto">いったん終える</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="goalTiers"></div>
+    </section>
+
+    <!-- ============ TASKS ============ -->
+    <section class="view" id="v-tasks">
+      <div class="head"><div>
+        <div class="eyebrow">tasks</div>
+        <h2 class="title mincho">タスク</h2>
+      </div></div>
+      <p class="sub">今日のタスクと、毎日くり返す定期タスク。担当（あなた / AI）で色分けされます。</p>
+      <div class="grid g2">
+        <div class="card">
+          <h3>今日のタスク</h3>
+          <div id="allToday"></div>
+          <div class="qrow mt">
+            <div class="field" style="flex:1">
+              <input type="text" id="quickAll" placeholder="タスクを追加してEnter" onkeydown="if(event.key==='Enter')addQuick('all')">
+              <button class="mic" data-mic="quickAll" aria-label="音声入力" style="bottom:5px">🎙</button>
+            </div>
+            <input type="date" id="dueAll" class="qdate" aria-label="締め切り日">
+          </div>
+        </div>
+        <div class="card">
+          <h3>定期タスク<span class="tag tag-act">毎日</span></h3>
+          <p class="hint">毎朝ここから今日のタスクへ自動で並びます。</p>
+          <div id="recurList"></div>
+          <div class="field mt">
+            <input type="text" id="quickRecur" placeholder="定期タスクを追加してEnter" onkeydown="if(event.key==='Enter')addRecur()">
+          </div>
+          <div class="row mt">
+            <button class="btn btn-sm" onclick="suggestRecur()">毎日入れてるもの、定期にしますか？</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ NEWS ============ -->
+    <section class="view" id="v-news">
+      <div class="head"><div>
+        <div class="eyebrow">signals</div>
+        <h2 class="title mincho">ニュース</h2>
+      </div></div>
+      <p class="sub">見聞きした気になることを残す場所。AI が要約・タグ付けして蓄積し、あとから振り返れます。</p>
+      <div class="card" style="margin-bottom:22px">
+        <h3>メモを追加</h3>
+        <div class="field">
+          <textarea id="newsInput" rows="3" placeholder="気になったニュースや話を、しゃべるか貼り付けてください…"></textarea>
+          <button class="mic" data-mic="newsInput" aria-label="音声入力">🎙</button>
+        </div>
+        <div class="row mt">
+          <button class="btn btn-pri" onclick="addNews()">AI が要約して保存</button>
+        </div>
+      </div>
+      <div id="newsList"></div>
+    </section>
+
+    <!-- ============ REVIEW ============ -->
+    <section class="view" id="v-review">
+      <div class="head"><div>
+        <div class="eyebrow">reflect</div>
+        <h2 class="title mincho">振り返り</h2>
+      </div></div>
+      <p class="sub">夜、今日を振り返ると、AI が明日やることの下書きを作ります。翌朝はそれを確認するだけ。</p>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3>夜の振り返り<span class="tag tag-dusk">あなた → AI</span></h3>
+          <p class="hint">できたこと・できなかったこと・気分を、ひとことでも。</p>
+          <div class="field">
+            <textarea id="reflectInput" rows="4" placeholder="例）企画書は進んだ。連絡を忘れた。少し疲れた…"></textarea>
+            <button class="mic" data-mic="reflectInput" aria-label="音声入力">🎙</button>
+          </div>
+          <div class="row mt">
+            <button class="btn btn-dusk" onclick="doReflect()">振り返って、明日の下書きを作る</button>
+          </div>
+          <div class="ai-out" id="reflectOut" style="display:none"></div>
+          <div class="row mt" id="adoptRow" style="display:none">
+            <button class="btn btn-pri btn-sm" onclick="adoptTomorrow()">明日のタスクに採用</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>週次レポート<span class="tag tag-gold">7日間</span></h3>
+          <p class="hint">この1週間のタスク達成とニュースを横断して、AI がパターンをまとめます。</p>
+          <button class="btn" onclick="weeklyReport()">今週のレポートを作る</button>
+          <div class="ai-out" id="weeklyOut" style="display:none"></div>
+          <div class="row mt" id="weeklyNotion" style="display:none">
+            <button class="btn btn-sm" onclick="copyNotion('weekly')">Notion にコピー</button>
+            <button class="btn btn-sm" onclick="openNotion()">Notion を開く</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="view" id="v-settings">
+      <div class="head"><div>
+        <div class="eyebrow">settings</div>
+        <h2 class="title mincho">設定</h2>
+      </div></div>
+      <p class="sub">連携とデータ。</p>
+      <div class="card">
+        <div class="set-row">
+          <div><div class="lab">Notion ページ</div>
+            <div class="desc">ニュースや週次レポートのまとめ先。URL を入れると「Notion を開く」「Notion にコピー」が使えます。</div></div>
+        </div>
+        <input type="text" id="notionUrl" placeholder="https://www.notion.so/..." class="mt" onchange="saveSettings()">
+        <div class="set-row" style="margin-top:8px">
+          <div><div class="lab">データの保管</div>
+            <div class="desc">いまはこの端末（ブラウザ）の中に保存されています。別の端末に移すときは「書き出し」で保存したファイルを、移った先で「読み込み」してください。</div></div>
+          <div class="row">
+            <button class="btn btn-sm" onclick="exportData()">書き出し</button>
+            <button class="btn btn-sm" onclick="document.getElementById('importFile').click()">読み込み</button>
+            <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importData(this)">
+          </div>
+        </div>
+        <div class="set-row">
+          <div><div class="lab">すべて消す</div>
+            <div class="desc">目標・タスク・ニュース・振り返りを初期化します。元に戻せません。</div></div>
+          <button class="btn btn-sm" onclick="wipeAll()" style="color:var(--rose);border-color:var(--rose)">初期化</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------- storage layer ---------------- */
+const mem = {};
+const hasStore = typeof window!=='undefined' && window.storage && window.storage.get;
+async function sGet(k){
+  try{ if(hasStore){const r=await window.storage.get(k); return r? JSON.parse(r.value):null;} }
+  catch(e){ if(mem[k]!==undefined) return mem[k]; }
+  return mem[k]!==undefined?mem[k]:null;
+}
+async function sSet(k,v){
+  mem[k]=v;
+  try{ if(hasStore) await window.storage.set(k, JSON.stringify(v)); }catch(e){}
+}
+
+/* ---------------- state ---------------- */
+const todayKey = (()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;})();
+let S = {
+  goals:{seven:[],one:[],quarter:[],month:[]},  // goal: {id,txt,strat?:[{id,txt}]}
+  tasks:{},        // {date:[{id,txt,who,done,due?,from?}]}  due=YYYY-MM-DD, from=目標/施策の出所
+  recurring:[],    // [{id,txt,who}]
+  news:[],         // [{id,raw,summary,tags,date}]
+  reflections:{},  // {date:{text,plan}}
+  settings:{notionUrl:''}
+};
+let lastTomorrow = [];
+
+async function loadAll(){
+  const keys=['goals','tasks','recurring','news','reflections','settings'];
+  for(const k of keys){const v=await sGet(k); if(v) S[k]=v;}
+  if(!S.tasks[todayKey]) seedTodayFromRecurring();
+}
+function seedTodayFromRecurring(){
+  S.tasks[todayKey] = S.recurring.map(r=>({id:uid(),txt:r.txt,who:r.who,done:false,fromRecur:true}));
+}
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* ---------------- nav ---------------- */
+const views=document.querySelectorAll('.view');
+const navlinks=document.querySelectorAll('.nav a');
+function go(v){
+  views.forEach(s=>s.classList.toggle('on', s.id==='v-'+v));
+  navlinks.forEach(a=>a.classList.toggle('on', a.dataset.v===v));
+  if(v==='goals')renderGoals();
+  if(v==='tasks')renderTasks();
+  if(v==='news')renderNews();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+navlinks.forEach(a=>a.onclick=()=>go(a.dataset.v));
+document.querySelectorAll('.zone').forEach(z=>z.onclick=()=>go(z.dataset.go));
+
+/* ---------------- toast ---------------- */
+let tT;
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),2200);}
+
+/* ---------------- day arc ---------------- */
+function drawArc(){
+  const svg=document.getElementById('arc');
+  const W=720,H=130,cx=360,cy=120,r=96;
+  const h=new Date().getHours()+new Date().getMinutes()/60;
+  const frac=Math.min(1,Math.max(0,(h-5)/(22-5)));      // 5:00→0, 22:00→1
+  const ang=Math.PI*(1-frac);
+  const px=cx-r*Math.cos(ang), py=cy-r*Math.sin(ang);
+  const accent = h<11?'var(--dawn)': h<17?'var(--act)':'var(--dusk)';
+  let p=`<defs></defs>`;
+  p+=`<path d="M ${cx-r} ${cy} A ${r} ${r} 0 0 1 ${cx+r} ${cy}" fill="none" stroke="var(--line)" stroke-width="2"/>`;
+  // travelled portion
+  const steps=40; let d='';
+  for(let i=0;i<=steps*frac;i++){const a=Math.PI*(1-i/steps);d+=(i?'L':'M')+` ${(cx-r*Math.cos(a)).toFixed(1)} ${(cy-r*Math.sin(a)).toFixed(1)} `;}
+  p+=`<path d="${d}" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>`;
+  // ticks
+  ['朝','昼','夜'].forEach((lb,i)=>{const a=Math.PI*(1-i/2);const tx=cx-r*Math.cos(a),ty=cy-r*Math.sin(a);
+    p+=`<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="2.5" fill="var(--line)"/>`;});
+  // sun/moon marker
+  const glyph=h<17?'☀':'☾';
+  p+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="15" fill="${accent}"/>`;
+  p+=`<text x="${px.toFixed(1)}" y="${(py+5).toFixed(1)}" text-anchor="middle" font-size="15" fill="#fff">${glyph}</text>`;
+  svg.innerHTML=p;
+  // highlight active zone
+  const zone=h<11?'z-morning':h<17?'z-day':'z-night';
+  ['z-morning','z-day','z-night'].forEach(id=>document.getElementById(id).classList.toggle('now',id===zone));
+}
+
+/* ---------------- TODAY render ---------------- */
+function renderToday(){
+  const d=new Date();
+  const wd=['日','月','火','水','木','金','土'][d.getDay()];
+  const lbl=`${d.getMonth()+1}月${d.getDate()}日（${wd}）`;
+  document.getElementById('todayLabel').textContent=lbl;
+  document.getElementById('todayBig').textContent=lbl;
+  const h=d.getHours();
+  document.getElementById('todayGreet').textContent=
+    h<11?'おはようございます。今日の狙いを決めましょう。':
+    h<17?'お疲れさまです。タスクを進めていきましょう。':
+    '一日おつかれさまでした。振り返りの時間です。';
+  drawArc();
+  renderTaskList('todayYou','you');
+  renderTaskList('todayAi','ai');
+  renderIntentions();
+}
+function renderIntentions(){
+  const el=document.getElementById('todayIntentions');
+  const items=[...S.goals.month.slice(0,2),...S.goals.quarter.slice(0,1)];
+  if(!items.length){el.innerHTML=`<div class="empty">「目標」タブで今月の目標を入れると、ここに今日の狙いとして並びます。<br><button class="btn btn-sm mt" onclick="go('goals')">目標を設定する</button></div>`;return;}
+  el.innerHTML=items.map(g=>`<div class="goal"><span class="star">✦</span><span class="gt">${esc(g.txt)}</span></div>`).join('');
+}
+function tasksToday(){return S.tasks[todayKey]||(S.tasks[todayKey]=[]);}
+function renderTaskList(elId,who){
+  const el=document.getElementById(elId);
+  let list=tasksToday().filter(t=>who==='all'?true:t.who===who);
+  list=list.slice().sort((a,b)=>{
+    if(a.done!==b.done)return a.done?1:-1;
+    if(a.due&&b.due)return a.due<b.due?-1:1;
+    if(a.due)return -1; if(b.due)return 1; return 0;
+  });
+  const cnt=list.filter(t=>!t.done).length;
+  if(elId==='todayYou')document.getElementById('yourCount').textContent=cnt;
+  if(elId==='todayAi')document.getElementById('aiCount').textContent=cnt;
+  if(!list.length){el.innerHTML=`<div class="empty">${who==='ai'?'AI に任せたいことはまだありません。':'タスクはまだありません。'}</div>`;return;}
+  el.innerHTML=list.map(t=>taskRow(t,who==='all')).join('');
+}
+function dueBadge(due){
+  if(!due)return'';
+  const d=new Date(due+'T00:00:00');const now=new Date();now.setHours(0,0,0,0);
+  const diff=Math.round((d-now)/86400000);
+  let cls='',lbl;
+  if(diff<0){cls='over';lbl=`${-diff}日超過`;}
+  else if(diff===0){cls='soon';lbl='今日まで';}
+  else if(diff===1){cls='soon';lbl='明日まで';}
+  else if(diff<=3){cls='soon';lbl=`あと${diff}日`;}
+  else lbl=`${d.getMonth()+1}/${d.getDate()}`;
+  return `<span class="due ${cls}">${lbl}</span>`;
+}
+function taskRow(t,showWho){
+  const who = t.who==='ai'?`<span class="who who-ai">AI</span>`:`<span class="who who-you">あなた</span>`;
+  const ask = t.who==='ai'?`<button class="btn btn-sm" onclick="askAi('${t.id}')">依頼 ↗</button>`:'';
+  const mark = t.from?`<span class="from-goal" title="${esc(t.from)}">✦</span>`:'';
+  return `<div class="item ${t.done?'done':''}">
+    <div class="check ${t.done?'done':''}" onclick="toggle('${t.id}')">${t.done?'✓':''}</div>
+    <div class="txt">${esc(t.txt)}</div>
+    <div class="meta">${dueBadge(t.due)}${mark}${showWho?who:''}${ask}</div>
+    <button class="del" onclick="delTask('${t.id}')">×</button>
+  </div>`;
+}
+function toggle(id){const t=tasksToday().find(x=>x.id===id);if(t){t.done=!t.done;sSet('tasks',S.tasks);renderToday();if(document.getElementById('v-tasks').classList.contains('on'))renderTasks();}}
+function delTask(id){S.tasks[todayKey]=tasksToday().filter(x=>x.id!==id);sSet('tasks',S.tasks);renderToday();renderTasks();}
+function addQuick(kind){
+  const map={you:['quickYou','you','dueYou'],ai:['quickAi','ai',null],all:['quickAll','you','dueAll']};
+  const [inputId,who,dueId]=map[kind];const inp=document.getElementById(inputId);
+  const v=inp.value.trim();if(!v)return;
+  const due=dueId?document.getElementById(dueId).value||null:null;
+  tasksToday().push({id:uid(),txt:v,who,done:false,due});
+  inp.value='';if(dueId)document.getElementById(dueId).value='';
+  sSet('tasks',S.tasks);renderToday();renderTasks();
+}
+function askAi(id){const t=tasksToday().find(x=>x.id===id);if(t&&typeof sendPrompt==='function')sendPrompt(t.txt);}
+
+/* ---------------- GOALS ---------------- */
+const TIERS=[
+  {k:'seven',cls:'t7',yr:'7年後',lb:'ありたい姿・大きな景色'},
+  {k:'one',cls:'t1',yr:'1年後',lb:'この一年で到達したいこと'},
+  {k:'quarter',cls:'tq',yr:'直近3ヶ月',lb:'いま動かしているテーマ'},
+  {k:'month',cls:'tm',yr:'今月',lb:'今日の一歩につながる目標'}
+];
+function renderGoals(){
+  const el=document.getElementById('goalTiers');
+  el.innerHTML=TIERS.map(t=>{
+    const list=S.goals[t.k]||[];
+    const rows=list.map(g=>goalRow(t.k,g)).join('')
+      || `<div class="empty" style="text-align:left;padding:8px 0">まだありません。</div>`;
+    return `<div class="tier ${t.cls}">
+      <div class="th"><span class="yr mincho">${t.yr}</span><span class="lb">${t.lb}</span></div>
+      ${rows}
+      <div class="field mt"><input type="text" id="goal-${t.k}" placeholder="＋ ${t.yr}の目標を直接書く（Enter）"
+        onkeydown="if(event.key==='Enter')addGoal('${t.k}')"></div>
+    </div>`;
+  }).join('');
+}
+function goalRow(k,g){
+  let html=`<div class="goal"><span class="star">✦</span><span class="gt">${esc(g.txt)}</span>`;
+  if(k==='quarter')html+=`<button class="del" style="opacity:.5;color:var(--gold);font-size:13px" title="AI に施策を提案してもらう" onclick="suggestStrat('${g.id}')">AI提案</button>`;
+  html+=`<button class="del" style="opacity:.5" onclick="delGoal('${k}','${g.id}')">×</button></div>`;
+  (g.strat||[]).forEach(s=>{
+    html+=`<div class="strat"><span class="stt">${esc(s.txt)}</span>
+      <button class="btn mini" onclick="stratToTask('${g.id}','${s.id}','today')">今日のタスクに</button>
+      <button class="btn mini" onclick="stratToTask('${g.id}','${s.id}','recur')">定期に</button>
+      <button class="del" style="opacity:.5" onclick="delStrat('${g.id}','${s.id}')">×</button></div>`;
+  });
+  if(k==='quarter')html+=`<div class="field" style="margin:6px 0 6px 4px"><input type="text" id="strat-${g.id}"
+    placeholder="＋ 施策を自分で書く（Enter）" style="font-size:13.5px"
+    onkeydown="if(event.key==='Enter')addStratManual('${g.id}')"></div>`;
+  return html;
+}
+function addStratManual(gid){const inp=document.getElementById('strat-'+gid);const v=inp.value.trim();if(!v)return;
+  const g=findGoal(gid);if(!g)return;g.strat=g.strat||[];g.strat.push({id:uid(),txt:v});
+  sSet('goals',S.goals);renderGoals();}
+function addGoal(k){const inp=document.getElementById('goal-'+k);const v=inp.value.trim();if(!v)return;
+  S.goals[k].push({id:uid(),txt:v,strat:[]});sSet('goals',S.goals);renderGoals();renderIntentions();}
+function delGoal(k,id){S.goals[k]=S.goals[k].filter(g=>g.id!==id);sSet('goals',S.goals);renderGoals();renderIntentions();}
+function delStrat(gid,sid){const g=findGoal(gid);if(g){g.strat=(g.strat||[]).filter(s=>s.id!==sid);sSet('goals',S.goals);renderGoals();}}
+function findGoal(id){for(const k of ['seven','one','quarter','month']){const g=S.goals[k].find(x=>x.id===id);if(g)return g;}return null;}
+function stratToTask(gid,sid,where){
+  const g=findGoal(gid);if(!g)return;const s=(g.strat||[]).find(x=>x.id===sid);if(!s)return;
+  if(where==='today'){tasksToday().push({id:uid(),txt:s.txt,who:'you',done:false,from:'施策: '+g.txt});sSet('tasks',S.tasks);renderToday();toast('今日のタスクに追加しました');}
+  else{S.recurring.push({id:uid(),txt:s.txt,who:'you'});sSet('recurring',S.recurring);toast('定期タスクに追加しました');}
+}
+async function suggestStrat(gid){
+  const g=findGoal(gid);if(!g)return;
+  toast('AI が施策を考えています…');
+  const sys=`あなたは目標達成のコーチです。利用者の3ヶ月テーマに対し、続けたり実行したりする具体的な施策(打ち手)を3つ提案します。次のJSONのみ返す(前置き不要):{"strategies":["...","...","..."]}。各施策は20字程度で動詞から始め、実行可能に。`;
+  const out=await aiCall(sys,`3ヶ月テーマ: ${g.txt}\n\n参考(上位目標):\n${goalContext()}`);
+  let arr=[];if(out){try{arr=JSON.parse(out.replace(/```json|```/g,'').trim()).strategies||[];}catch(e){arr=out.split('\n').map(l=>l.replace(/^[\s・\-•\d.]+/,'').trim()).filter(Boolean).slice(0,3);}}
+  if(!arr.length){toast('AI に接続できませんでした');return;}
+  g.strat=g.strat||[];arr.forEach(t=>g.strat.push({id:uid(),txt:t}));
+  sSet('goals',S.goals);renderGoals();toast('施策を追加しました。採用するものを選べます');
+}
+
+/* ---------------- GOAL GUIDE / DIALOGUE ---------------- */
+const GUIDE_STEPS=[
+  {key:'seven',q:'まず大きなところから。7年後、どんな風になっていたいですか？ ざっくりで大丈夫です。'},
+  {key:'one',q:'いいですね。ではそこに向けて、1年後はどのあたりにいたいですか？'},
+  {key:'quarter',q:'では直近の3ヶ月、いま動かすテーマは何にしましょう？'},
+  {key:'strat',q:'最後に。その3ヶ月のために、続けたり実行したりする打ち手を一緒に出しましょう。思いつくものは？'}
+];
+let G={active:false,idx:0,mode:'guide',lastQuarterId:null};
+function bubble(role,txt,think){const log=document.getElementById('guideLog');
+  const b=document.createElement('div');b.className='bubble '+role+(think?' think':'');b.textContent=txt;
+  log.appendChild(b);b.scrollIntoView({behavior:'smooth',block:'nearest'});return b;}
+function renderProg(){
+  const el=document.getElementById('guideProg');el.style.display='flex';
+  const labels=['7年後','1年後','3ヶ月','施策'];
+  el.innerHTML=labels.map((l,i)=>`<span class="pstep ${i<G.idx?'done':i===G.idx?'on':''}">${l}</span>`).join('');
+}
+function startGuide(){
+  G={active:true,idx:0,mode:'guide',lastQuarterId:null};
+  document.getElementById('guideStart').style.display='none';
+  document.getElementById('guideInput').style.display='block';
+  document.getElementById('guideLog').innerHTML='';
+  renderProg();bubble('ai',GUIDE_STEPS[0].q);
+}
+function guideSkip(){if(G.mode!=='guide')return;advanceGuide();}
+function endGuide(){
+  G.active=false;
+  document.getElementById('guideInput').style.display='none';
+  document.getElementById('guideStart').style.display='block';
+  document.getElementById('guideProg').style.display='none';
+  document.getElementById('guideStart').innerHTML=
+    `<p class="hint">骨組みができました。いつでも「ここ一緒に考え直したい」と話しかけて育てられます。</p>
+     <div class="row"><button class="btn btn-dusk" onclick="startGuide()">もう一度ガイドで考える</button>
+     <button class="btn" onclick="startConsult()">いつでも相談する</button></div>`;
+}
+function startConsult(){
+  G={active:true,idx:0,mode:'consult'};
+  document.getElementById('guideStart').style.display='none';
+  document.getElementById('guideInput').style.display='block';
+  document.getElementById('guideLog').innerHTML='';
+  document.getElementById('guideProg').style.display='none';
+  bubble('ai','どの目標についてでも、一緒に考えます。「1年後をもう少し具体的にしたい」「施策を増やしたい」など、話しかけてください。');
+}
+async function guideReply(){
+  const ta=document.getElementById('guideText');const v=ta.value.trim();if(!v)return;
+  bubble('me',v);ta.value='';
+  const th=bubble('ai','…',true);
+  if(G.mode==='guide'){
+    const step=GUIDE_STEPS[G.idx];
+    const sys=`あなたは目標づくりの伴走者です。利用者の発言を受けて、(1)共感や問い返しを1文、(2)その内容を「${step.key==='strat'?'施策(打ち手、20字程度、動詞始まり)':'目標(1文、簡潔)'}」として整える。次のJSONのみ返す(前置き不要):{"reply":"...","distilled":"..."}`;
+    const ctx=`現在の層: ${step.q}\n利用者の発言: ${v}\n\nこれまで:\n${goalContext()}`;
+    const out=await aiCall(sys,ctx);
+    let reply='なるほど、いいですね。',distilled=v;
+    if(out){try{const j=JSON.parse(out.replace(/```json|```/g,'').trim());reply=j.reply||reply;distilled=j.distilled||v;}catch(e){reply=out;}}
+    th.classList.remove('think');th.textContent=reply;
+    storeDistilled(step.key,distilled);
+    renderGoals();renderIntentions();
+    advanceGuide();
+  }else{
+    const sys=`あなたは目標づくりの伴走者です。利用者の相談に1〜2文で応答し、もし目標や施策として残せる内容があれば distilled に簡潔にまとめ、tier を seven/one/quarter/strat のいずれかで示す。なければ tier を "" に。次のJSONのみ返す:{"reply":"...","tier":"...","distilled":"..."}`;
+    const out=await aiCall(sys,`相談: ${v}\n\n現在の目標:\n${goalContext()}`);
+    let reply='一緒に考えましょう。',tier='',distilled='';
+    if(out){try{const j=JSON.parse(out.replace(/```json|```/g,'').trim());reply=j.reply||reply;tier=j.tier||'';distilled=j.distilled||'';}catch(e){reply=out;}}
+    th.classList.remove('think');th.textContent=reply;
+    if(tier&&distilled){storeDistilled(tier,distilled);renderGoals();renderIntentions();
+      bubble('ai',`「${distilled}」を ${tierLabel(tier)} に加えました。`);}
+  }
+}
+function tierLabel(t){return{seven:'7年後',one:'1年後',quarter:'直近3ヶ月',strat:'施策',month:'今月'}[t]||t;}
+function storeDistilled(key,txt){
+  if(key==='strat'){
+    let q=G.lastQuarterId?findGoal(G.lastQuarterId):null;
+    if(!q)q=S.goals.quarter[S.goals.quarter.length-1];
+    if(!q){q={id:uid(),txt:'(3ヶ月テーマ未設定)',strat:[]};S.goals.quarter.push(q);}
+    q.strat=q.strat||[];q.strat.push({id:uid(),txt});
+  }else{
+    const g={id:uid(),txt,strat:[]};S.goals[key].push(g);
+    if(key==='quarter')G.lastQuarterId=g.id;
+  }
+  sSet('goals',S.goals);
+}
+function advanceGuide(){
+  G.idx++;
+  if(G.idx>=GUIDE_STEPS.length){
+    bubble('ai','骨組みができました！下のラダーに並んでいます。施策の「今日のタスクに」「定期に」から、いつでも今日の行動に落とせます。');
+    setTimeout(endGuide,400);return;
+  }
+  renderProg();
+  bubble('ai',GUIDE_STEPS[G.idx].q);
+}
+
+/* ---------------- TASKS view ---------------- */
+function renderTasks(){
+  renderTaskList('allToday','all');
+  const el=document.getElementById('recurList');
+  if(!S.recurring.length){el.innerHTML=`<div class="empty">定期タスクはまだありません。</div>`;return;}
+  el.innerHTML=S.recurring.map(r=>`<div class="item">
+    <div class="txt">${esc(r.txt)}</div>
+    <span class="who ${r.who==='ai'?'who-ai':'who-you'}">${r.who==='ai'?'AI':'あなた'}</span>
+    <button class="del" onclick="delRecur('${r.id}')">×</button></div>`).join('');
+}
+function addRecur(){const inp=document.getElementById('quickRecur');const v=inp.value.trim();if(!v)return;
+  S.recurring.push({id:uid(),txt:v,who:'you'});inp.value='';sSet('recurring',S.recurring);renderTasks();}
+function delRecur(id){S.recurring=S.recurring.filter(r=>r.id!==id);sSet('recurring',S.recurring);renderTasks();}
+function suggestRecur(){toast('この機能はAIと連携して提案します（次段階）');}
+
+/* ---------------- voice ---------------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,recBtn=null;
+function setupMics(){
+  document.querySelectorAll('[data-mic]').forEach(btn=>{
+    if(!SR){btn.style.display='none';return;}
+    btn.onclick=()=>{
+      const target=document.getElementById(btn.dataset.mic);
+      if(rec){rec.stop();return;}
+      rec=new SR();rec.lang='ja-JP';rec.interimResults=true;rec.continuous=true;
+      recBtn=btn;btn.classList.add('rec');
+      const base=target.value?target.value+' ':'';
+      rec.onresult=e=>{let s='';for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;target.value=base+s;};
+      rec.onerror=()=>stopRec();rec.onend=()=>stopRec();
+      rec.start();
+    };
+  });
+}
+function stopRec(){if(recBtn)recBtn.classList.remove('rec');try{rec&&rec.stop();}catch(e){}rec=null;recBtn=null;}
+
+/* ---------------- AI bridge ---------------- */
+async function aiCall(system,user){
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,
+        system,messages:[{role:"user",content:user}]})
+    });
+    const data=await res.json();
+    return (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+  }catch(e){return null;}
+}
+function showOut(id,txt){const el=document.getElementById(id);el.style.display='block';el.classList.remove('load');el.innerHTML=fmt(txt);}
+function loadOut(id,msg){const el=document.getElementById(id);el.style.display='block';el.classList.add('load');el.textContent=msg;}
+function fmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');}
+
+async function organizeMorning(){
+  const raw=document.getElementById('brainDump').value.trim();
+  if(!raw){toast('まず今日やりたいことを入れてください');return;}
+  loadOut('morningOut','AI が整理しています…');
+  const goalCtx=goalContext();
+  const sys=`あなたは利用者専属の朝のアシスタントです。利用者の朝のブレインダンプを読み、(1)実行タスクに分解し、(2)それぞれ「あなた向き」か「AI向き(調べもの・下書き・要約など)」かを判定し、(3)最後に1〜2文の短いアドバイスを返します。簡潔に、日本語で。タスクは「・」で箇条書きにし、AI向きには末尾に【AI】を付けてください。`;
+  const out=await aiCall(sys,`今日のブレインダンプ:\n${raw}\n\n参考(利用者の目標):\n${goalCtx}`);
+  if(!out){showOut('morningOut','（AI に接続できませんでした。このHTMLを Claude のアーティファクトとして開くと動作します。今は手入力でタスクを追加できます。）');return;}
+  showOut('morningOut',out);
+  // auto-extract bullet tasks
+  out.split('\n').forEach(line=>{
+    const m=line.match(/^[\s・\-•]+(.+)/);
+    if(m){let txt=m[1].trim();const ai=/【AI】/.test(txt);txt=txt.replace(/【AI】/,'').trim();
+      if(txt)tasksToday().push({id:uid(),txt,who:ai?'ai':'you',done:false});}
+  });
+  sSet('tasks',S.tasks);renderToday();
+  toast('タスクに追加しました');
+}
+function goalContext(){
+  const parts=[];
+  if(S.goals.seven.length)parts.push('7年後:'+S.goals.seven.map(g=>g.txt).join('/'));
+  if(S.goals.one.length)parts.push('1年後:'+S.goals.one.map(g=>g.txt).join('/'));
+  if(S.goals.quarter.length)parts.push('3ヶ月:'+S.goals.quarter.map(g=>g.txt).join('/'));
+  if(S.goals.month.length)parts.push('今月:'+S.goals.month.map(g=>g.txt).join('/'));
+  return parts.join('\n')||'(未設定)';
+}
+
+/* ---------------- NEWS ---------------- */
+async function addNews(){
+  const raw=document.getElementById('newsInput').value.trim();
+  if(!raw){toast('メモを入れてください');return;}
+  const item={id:uid(),raw,summary:'要約中…',tags:[],date:todayKey};
+  S.news.unshift(item);renderNews();document.getElementById('newsInput').value='';
+  const sys=`あなたは情報整理アシスタントです。利用者が残したニュース/メモを、日本語で1〜2文に要約し、関連タグを2〜4個つけます。次の形式のJSONのみ返してください(前置き・コードフェンス不要):{"summary":"...","tags":["...","..."]}`;
+  const out=await aiCall(sys,raw);
+  if(out){try{const j=JSON.parse(out.replace(/```json|```/g,'').trim());item.summary=j.summary||raw;item.tags=j.tags||[];}
+    catch(e){item.summary=out;}}
+  else{item.summary=raw;item.tags=[];}
+  sSet('news',S.news);renderNews();
+}
+function renderNews(){
+  const el=document.getElementById('newsList');
+  if(!S.news.length){el.innerHTML=`<div class="empty">まだメモはありません。気になったことを残しておくと、AI が要約して蓄積します。</div>`;return;}
+  el.innerHTML=S.news.map(n=>`<div class="news-card">
+    <div class="nh"><div style="flex:1">${esc(n.raw.slice(0,90))}${n.raw.length>90?'…':''}</div>
+      <span class="news-date">${n.date}</span></div>
+    <div class="summary">${esc(n.summary)}</div>
+    <div class="chips">${(n.tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}</div>
+    <div class="row mt">
+      <button class="btn btn-sm" onclick="copyNotion('news','${n.id}')">Notion にコピー</button>
+      <button class="del" style="opacity:.5;margin-left:auto" onclick="delNews('${n.id}')">×</button>
+    </div></div>`).join('');
+}
+function delNews(id){S.news=S.news.filter(n=>n.id!==id);sSet('news',S.news);renderNews();}
+
+/* ---------------- REVIEW ---------------- */
+async function doReflect(){
+  const raw=document.getElementById('reflectInput').value.trim();
+  if(!raw){toast('今日のことをひとことでも入れてください');return;}
+  loadOut('reflectOut','AI が振り返って、明日の下書きを作っています…');
+  const done=tasksToday().filter(t=>t.done).map(t=>t.txt).join(', ')||'なし';
+  const undone=tasksToday().filter(t=>!t.done).map(t=>t.txt).join(', ')||'なし';
+  const sys=`あなたは夜の振り返りアシスタントです。利用者の振り返りと今日のタスク状況・目標をふまえ、(1)今日へのねぎらいと気づきを2〜3文、(2)「明日やること」を3〜5個、各行を「・」で始めて提案します。前向きで簡潔に、日本語で。明日のタスクは必ず「明日やること:」という見出しの後に箇条書きにしてください。`;
+  const out=await aiCall(sys,`振り返り:\n${raw}\n\n今日できた:${done}\n残った:${undone}\n\n目標:\n${goalContext()}`);
+  if(!out){showOut('reflectOut','（AI に接続できませんでした。Claude のアーティファクトとして開くと動作します。）');return;}
+  showOut('reflectOut',out);
+  S.reflections[todayKey]={text:raw,plan:out};sSet('reflections',S.reflections);
+  lastTomorrow=[];const idx=out.indexOf('明日やること');
+  (idx>=0?out.slice(idx):out).split('\n').forEach(l=>{const m=l.match(/^[\s・\-•]+(.+)/);if(m)lastTomorrow.push(m[1].trim());});
+  if(lastTomorrow.length)document.getElementById('adoptRow').style.display='flex';
+}
+function adoptTomorrow(){
+  if(!lastTomorrow.length){toast('明日のタスクが見つかりません');return;}
+  const d=new Date();d.setDate(d.getDate()+1);
+  const tk=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  if(!S.tasks[tk])S.tasks[tk]=[];
+  lastTomorrow.forEach(t=>S.tasks[tk].push({id:uid(),txt:t,who:'you',done:false}));
+  sSet('tasks',S.tasks);toast(`明日（${d.getMonth()+1}/${d.getDate()}）に ${lastTomorrow.length}件 追加しました`);
+}
+async function weeklyReport(){
+  loadOut('weeklyOut','過去7日間をまとめています…');
+  const lines=[];let totalDone=0,total=0;
+  for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);
+    const tk=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const ts=S.tasks[tk]||[];total+=ts.length;totalDone+=ts.filter(t=>t.done).length;
+    if(ts.length)lines.push(`${tk}: ${ts.filter(t=>t.done).length}/${ts.length}完了`);}
+  const newsWeek=S.news.slice(0,8).map(n=>'・'+n.summary).join('\n')||'なし';
+  const sys=`あなたは週次の振り返りコーチです。利用者の1週間のタスク達成状況とニュースメモから、(1)今週の傾向、(2)よかった点、(3)来週の提案を、各2〜3文で日本語でまとめます。簡潔に、励ます調子で。`;
+  const out=await aiCall(sys,`達成: ${totalDone}/${total}\n日別:\n${lines.join('\n')||'記録なし'}\n\n今週のニュース:\n${newsWeek}`);
+  showOut('weeklyOut',out||`今週: ${totalDone}/${total} 件完了。（AI 接続時により詳しい分析が入ります。）`);
+  document.getElementById('weeklyNotion').style.display='flex';
+  window._weeklyText=out||`今週: ${totalDone}/${total} 件完了`;
+}
+
+/* ---------------- Notion bridge ---------------- */
+function copyNotion(kind,id){
+  let md='';
+  if(kind==='news'){const n=S.news.find(x=>x.id===id);md=`## ${n.date} メモ\n${n.raw}\n\n**要約:** ${n.summary}\n**タグ:** ${(n.tags||[]).map(t=>'#'+t).join(' ')}`;}
+  if(kind==='weekly'){md=`## 週次レポート（${todayKey}）\n${window._weeklyText||''}`;}
+  copyText(md);toast('Notion 用にコピーしました。Notion に貼り付けてください');
+}
+function openNotion(){const u=S.settings.notionUrl;if(!u){toast('設定で Notion の URL を入れてください');go('settings');return;}
+  if(typeof openLink==='function')openLink(u);else window.open(u,'_blank');}
+function copyText(t){try{navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}}
+
+/* ---------------- settings ---------------- */
+function saveSettings(){S.settings.notionUrl=document.getElementById('notionUrl').value.trim();sSet('settings',S.settings);toast('保存しました');}
+function exportData(){const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`daily-compass-${todayKey}.json`;a.click();}
+function importData(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      if(!data||!data.goals){toast('このファイルは読み込めませんでした');return;}
+      if(!confirm('今のデータを、読み込んだ内容で置き換えます。よろしいですか？')){input.value='';return;}
+      S={goals:data.goals||{seven:[],one:[],quarter:[],month:[]},tasks:data.tasks||{},
+         recurring:data.recurring||[],news:data.news||[],reflections:data.reflections||{},
+         settings:data.settings||{notionUrl:''}};
+      ['goals','tasks','recurring','news','reflections','settings'].forEach(k=>sSet(k,S[k]));
+      document.getElementById('notionUrl').value=S.settings.notionUrl||'';
+      renderToday();renderGoals();renderTasks();renderNews();toast('読み込みました');
+    }catch(e){toast('ファイルの形式が正しくありません');}
+    input.value='';
+  };
+  r.readAsText(file);
+}
+function wipeAll(){if(!confirm('すべてのデータを消します。よろしいですか？'))return;
+  S={goals:{seven:[],one:[],quarter:[],month:[]},tasks:{},recurring:[],news:[],reflections:{},settings:{notionUrl:''}};
+  ['goals','tasks','recurring','news','reflections','settings'].forEach(k=>sSet(k,S[k]));
+  seedTodayFromRecurring();renderToday();renderGoals();renderTasks();renderNews();toast('初期化しました');}
+
+/* ---------------- util ---------------- */
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------------- init ---------------- */
+(async function(){
+  await loadAll();
+  document.getElementById('notionUrl').value=S.settings.notionUrl||'';
+  setupMics();renderToday();
+  setInterval(drawArc,60000);
+})();
+</script>
+</body>
+</html>
